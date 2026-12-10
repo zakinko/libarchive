@@ -572,6 +572,13 @@ __LA_DECL int archive_entry_set_compression(struct archive_entry *, int);
 #define	ARCHIVE_ENTRY_ACL_MASK		10005	/* Modify group access (POSIX.1e only) */
 #define	ARCHIVE_ENTRY_ACL_OTHER		10006	/* Public (POSIX.1e only) */
 #define	ARCHIVE_ENTRY_ACL_EVERYONE	10107   /* Everyone (NFS4 only) */
+/*
+ * OWNER_RIGHTS@, CREATOR_OWNER@ and CREATOR_GROUP@ of
+ * draft-ietf-nfsv4-acls-update (NFS4 only).  The values are tentative.
+ */
+#define	ARCHIVE_ENTRY_ACL_OWNER_RIGHTS	10108   /* Owner, in place of OWNER@ */
+#define	ARCHIVE_ENTRY_ACL_CREATOR_OWNER	10109   /* Creator, when inherited */
+#define	ARCHIVE_ENTRY_ACL_CREATOR_GROUP	10110   /* Its group, when inherited */
 
 /*
  * Set the ACL by clearing it and adding entries one at a time.

@@ -322,6 +322,9 @@ acl_new_entry(struct archive_acl *acl,
 		}
 		break;
 	case ARCHIVE_ENTRY_ACL_EVERYONE:
+	case ARCHIVE_ENTRY_ACL_OWNER_RIGHTS:
+	case ARCHIVE_ENTRY_ACL_CREATOR_OWNER:
+	case ARCHIVE_ENTRY_ACL_CREATOR_GROUP:
 		/* Tags valid only in NFS4. */
 		if (type & ~ARCHIVE_ENTRY_ACL_TYPE_NFS4) {
 			return (NULL);
@@ -710,6 +713,21 @@ append_entry_w(struct archive_wstring *ws, const wchar_t *prefix, int type,
 		wname = NULL;
 		id = -1;
 		break;
+	case ARCHIVE_ENTRY_ACL_OWNER_RIGHTS:
+		archive_wstrcat(ws, L"owner_rights@");
+		wname = NULL;
+		id = -1;
+		break;
+	case ARCHIVE_ENTRY_ACL_CREATOR_OWNER:
+		archive_wstrcat(ws, L"creator_owner@");
+		wname = NULL;
+		id = -1;
+		break;
+	case ARCHIVE_ENTRY_ACL_CREATOR_GROUP:
+		archive_wstrcat(ws, L"creator_group@");
+		wname = NULL;
+		id = -1;
+		break;
 	default:
 		break;
 	}
@@ -918,6 +936,21 @@ append_entry(struct archive_string *s, const char *prefix, int type,
 		break;
 	case ARCHIVE_ENTRY_ACL_EVERYONE:
 		archive_strcat(s, "everyone@");
+		name = NULL;
+		id = -1;
+		break;
+	case ARCHIVE_ENTRY_ACL_OWNER_RIGHTS:
+		archive_strcat(s, "owner_rights@");
+		name = NULL;
+		id = -1;
+		break;
+	case ARCHIVE_ENTRY_ACL_CREATOR_OWNER:
+		archive_strcat(s, "creator_owner@");
+		name = NULL;
+		id = -1;
+		break;
+	case ARCHIVE_ENTRY_ACL_CREATOR_GROUP:
+		archive_strcat(s, "creator_group@");
 		name = NULL;
 		id = -1;
 		break;
@@ -1204,6 +1237,17 @@ archive_acl_from_text_w(struct archive_acl *acl, const wchar_t *text,
 			case 9:
 				if (wmemcmp(s, L"everyone@", 9) == 0)
 					tag = ARCHIVE_ENTRY_ACL_EVERYONE;
+				break;
+			case 13:
+				if (wmemcmp(s, L"owner_rights@", 13) == 0)
+					tag = ARCHIVE_ENTRY_ACL_OWNER_RIGHTS;
+				break;
+			case 14:
+				if (wmemcmp(s, L"creator_owner@", 14) == 0)
+					tag = ARCHIVE_ENTRY_ACL_CREATOR_OWNER;
+				else if (wmemcmp(s, L"creator_group@", 14) == 0)
+					tag = ARCHIVE_ENTRY_ACL_CREATOR_GROUP;
+				break;
 			default:
 				break;
 			}
@@ -1737,6 +1781,16 @@ archive_acl_from_text_nl(struct archive_acl *acl, const char *text,
 			case 9:
 				if (memcmp(s, "everyone@", 9) == 0)
 					tag = ARCHIVE_ENTRY_ACL_EVERYONE;
+				break;
+			case 13:
+				if (memcmp(s, "owner_rights@", 13) == 0)
+					tag = ARCHIVE_ENTRY_ACL_OWNER_RIGHTS;
+				break;
+			case 14:
+				if (memcmp(s, "creator_owner@", 14) == 0)
+					tag = ARCHIVE_ENTRY_ACL_CREATOR_OWNER;
+				else if (memcmp(s, "creator_group@", 14) == 0)
+					tag = ARCHIVE_ENTRY_ACL_CREATOR_GROUP;
 				break;
 			default:
 				break;

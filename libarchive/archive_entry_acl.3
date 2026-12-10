@@ -192,6 +192,15 @@ The group specified by the name field.
 The group which owns the file.
 .It Dv ARCHIVE_ENTRY_ACL_EVERYONE
 Any principal who is not the file owner or a member of the owning group.
+.It Dv ARCHIVE_ENTRY_ACL_OWNER_RIGHTS
+The owner of the file, in place of the rights the owner otherwise has
+(NFSv4 only, owner_rights@).
+.It Dv ARCHIVE_ENTRY_ACL_CREATOR_OWNER
+In an inheritable entry, the user who creates the file that inherits it
+(NFSv4 only, creator_owner@).
+.It Dv ARCHIVE_ENTRY_ACL_CREATOR_GROUP
+In an inheritable entry, the group of the file that inherits it
+(NFSv4 only, creator_group@).
 .El
 .Pp
 Entries with the

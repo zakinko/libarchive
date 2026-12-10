@@ -493,3 +493,83 @@ DEFINE_TEST(test_acl_to_text)
 
 	archive_entry_free(ae);
 }
+
+/*
+ * OWNER_RIGHTS@, CREATOR_OWNER@ and CREATOR_GROUP@ of
+ * draft-ietf-nfsv4-acls-update, in the text form getfacl(1) of FreeBSD
+ * uses for them.
+ */
+static struct archive_test_acl_t acls2[] = {
+	{ ARCHIVE_ENTRY_ACL_TYPE_ALLOW,
+	    ARCHIVE_ENTRY_ACL_READ_ACL |
+	    ARCHIVE_ENTRY_ACL_ENTRY_FILE_INHERIT |
+	    ARCHIVE_ENTRY_ACL_ENTRY_DIRECTORY_INHERIT,
+	  ARCHIVE_ENTRY_ACL_OWNER_RIGHTS, 0, "" },
+	{ ARCHIVE_ENTRY_ACL_TYPE_ALLOW,
+	    ARCHIVE_ENTRY_ACL_READ_DATA |
+	    ARCHIVE_ENTRY_ACL_WRITE_DATA |
+	    ARCHIVE_ENTRY_ACL_ENTRY_FILE_INHERIT |
+	    ARCHIVE_ENTRY_ACL_ENTRY_INHERIT_ONLY,
+	  ARCHIVE_ENTRY_ACL_CREATOR_OWNER, 0, "" },
+	{ ARCHIVE_ENTRY_ACL_TYPE_DENY,
+	    ARCHIVE_ENTRY_ACL_WRITE_DATA |
+	    ARCHIVE_ENTRY_ACL_ENTRY_DIRECTORY_INHERIT |
+	    ARCHIVE_ENTRY_ACL_ENTRY_INHERIT_ONLY,
+	  ARCHIVE_ENTRY_ACL_CREATOR_GROUP, 0, "" },
+	{ ARCHIVE_ENTRY_ACL_TYPE_ALLOW,
+	    ARCHIVE_ENTRY_ACL_READ_DATA |
+	    ARCHIVE_ENTRY_ACL_READ_ACL,
+	  ARCHIVE_ENTRY_ACL_EVERYONE, 0, "" },
+};
+
+static const char *acltext2[] = {
+	"owner_rights@:----------c---:fd-----:allow\n"
+	"creator_owner@:rw------------:f-i----:allow\n"
+	"creator_group@:-w------------:-di----:deny\n"
+	"everyone@:r---------c---:-------:allow",
+
+	"owner_rights@:c:fd:allow\n"
+	"creator_owner@:rw:fi:allow\n"
+	"creator_group@:w:di:deny\n"
+	"everyone@:rc::allow",
+
+	/* As POSIX.1e they are not valid, and skipped */
+	"owner_rights@::r--"
+};
+
+DEFINE_TEST(test_acl_text_nfs4_extended_who)
+{
+	struct archive_entry *ae;
+	wchar_t *ws;
+
+	assert((ae = archive_entry_new()) != NULL);
+
+	assertEntrySetAcls(ae, acls2, sizeof(acls2)/sizeof(acls2[0]));
+	compare_acl_text(ae, 0, acltext2[0]);
+	compare_acl_text(ae, ARCHIVE_ENTRY_ACL_STYLE_COMPACT, acltext2[1]);
+	archive_entry_acl_clear(ae);
+
+	assertEqualInt(ARCHIVE_OK,
+	    archive_entry_acl_from_text(ae, acltext2[0],
+	    ARCHIVE_ENTRY_ACL_TYPE_NFS4));
+	assertEntryCompareAcls(ae, acls2, sizeof(acls2)/sizeof(acls2[0]),
+	    ARCHIVE_ENTRY_ACL_TYPE_NFS4, 0);
+	archive_entry_acl_clear(ae);
+
+	ws = convert_s_to_ws(acltext2[1]);
+	assertEqualInt(ARCHIVE_OK,
+	    archive_entry_acl_from_text_w(ae, ws,
+	    ARCHIVE_ENTRY_ACL_TYPE_NFS4));
+	assertEntryCompareAcls(ae, acls2, sizeof(acls2)/sizeof(acls2[0]),
+	    ARCHIVE_ENTRY_ACL_TYPE_NFS4, 0);
+	free(ws);
+	archive_entry_acl_clear(ae);
+
+	assertEqualInt(ARCHIVE_WARN,
+	    archive_entry_acl_from_text(ae, acltext2[2],
+	    ARCHIVE_ENTRY_ACL_TYPE_ACCESS));
+	assertEqualInt(0, archive_entry_acl_count(ae,
+	    ARCHIVE_ENTRY_ACL_TYPE_ACCESS));
+
+	archive_entry_free(ae);
+}
