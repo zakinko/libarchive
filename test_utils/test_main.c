@@ -3370,6 +3370,12 @@ archive_test_acl_match(struct archive_test_acl_t *acl, int type, int permset,
 		return (1);
 	if (tag == ARCHIVE_ENTRY_ACL_EVERYONE)
 		return (1);
+	if (tag == ARCHIVE_ENTRY_ACL_OWNER_RIGHTS)
+		return (1);
+	if (tag == ARCHIVE_ENTRY_ACL_CREATOR_OWNER)
+		return (1);
+	if (tag == ARCHIVE_ENTRY_ACL_CREATOR_GROUP)
+		return (1);
 	if (tag == ARCHIVE_ENTRY_ACL_OTHER)
 		return (1);
 	if (qual != acl->qual)
