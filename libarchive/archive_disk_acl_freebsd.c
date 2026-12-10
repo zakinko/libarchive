@@ -42,11 +42,25 @@
 #define _ACL_PRIVATE /* For debugging */
 #include <sys/acl.h>
 #endif
+#ifdef HAVE_UNISTD_H
+#include <unistd.h>
+#endif
 
 #include "archive_entry.h"
 #include "archive_private.h"
 #include "archive_read_disk_private.h"
 #include "archive_write_disk_private.h"
+
+#if ARCHIVE_ACL_FREEBSD_NFS4 && defined(ACL_TYPE_NFS4X) && \
+    defined(_PC_ACL_NFS4X)
+/*
+ * ACL_TYPE_NFS4 does not show OWNER_RIGHTS@, CREATOR_OWNER@ and
+ * CREATOR_GROUP@ (draft-ietf-nfsv4-acls-update), and keeps those the file
+ * has when it is set.  ACL_TYPE_NFS4X shows every entry and sets the ACL
+ * as given.  Both type and tags are tentative.
+ */
+#define	ARCHIVE_ACL_FREEBSD_NFS4X 1
+#endif
 
 typedef struct {
 	const int a_perm;	/* Libarchive permission or flag */
@@ -210,6 +224,17 @@ translate_acl(struct archive_read_disk *a,
 			ae_tag = ARCHIVE_ENTRY_ACL_EVERYONE;
 			break;
 #endif
+#if ARCHIVE_ACL_FREEBSD_NFS4X
+		case ACL_OWNER_RIGHTS:
+			ae_tag = ARCHIVE_ENTRY_ACL_OWNER_RIGHTS;
+			break;
+		case ACL_CREATOR_OWNER:
+			ae_tag = ARCHIVE_ENTRY_ACL_CREATOR_OWNER;
+			break;
+		case ACL_CREATOR_GROUP:
+			ae_tag = ARCHIVE_ENTRY_ACL_CREATOR_GROUP;
+			break;
+#endif
 		default:
 			/* Skip types that libarchive can't support. */
 			s = acl_get_entry(acl, ACL_NEXT_ENTRY, &acl_entry);
@@ -339,6 +364,9 @@ set_acl(struct archive *a, int fd, const char *name,
 	const char	*ae_name;
 	int		 entries;
 	int		 i;
+#if ARCHIVE_ACL_FREEBSD_NFS4X
+	int		 extended = 0;
+#endif
 
 	ret = ARCHIVE_OK;
 	entries = archive_acl_reset(abstract_acl, ae_requested_type);
@@ -412,6 +440,20 @@ set_acl(struct archive *a, int fd, const char *name,
 #if ARCHIVE_ACL_FREEBSD_NFS4
 		case ARCHIVE_ENTRY_ACL_EVERYONE:
 			acl_set_tag_type(acl_entry, ACL_EVERYONE);
+			break;
+#endif
+#if ARCHIVE_ACL_FREEBSD_NFS4X
+		case ARCHIVE_ENTRY_ACL_OWNER_RIGHTS:
+			acl_set_tag_type(acl_entry, ACL_OWNER_RIGHTS);
+			extended = 1;
+			break;
+		case ARCHIVE_ENTRY_ACL_CREATOR_OWNER:
+			acl_set_tag_type(acl_entry, ACL_CREATOR_OWNER);
+			extended = 1;
+			break;
+		case ARCHIVE_ENTRY_ACL_CREATOR_GROUP:
+			acl_set_tag_type(acl_entry, ACL_CREATOR_GROUP);
+			extended = 1;
 			break;
 #endif
 		default:
@@ -530,6 +572,26 @@ set_acl(struct archive *a, int fd, const char *name,
 #endif
 	}
 
+#if ARCHIVE_ACL_FREEBSD_NFS4X
+	/*
+	 * Only an ACL with one of the entries ACL_TYPE_NFS4 does not show
+	 * is set as ACL_TYPE_NFS4X; any other is set as before, so that an
+	 * OWNER_RIGHTS@ the file inherited where it is restored stays.  A
+	 * file system without ACL_TYPE_NFS4X is given ACL_TYPE_NFS4 and
+	 * refuses the entries, as it refuses any other ACL it cannot hold.
+	 */
+	if (extended) {
+		long x;
+
+		if (fd >= 0)
+			x = fpathconf(fd, _PC_ACL_NFS4X);
+		else
+			x = lpathconf(name, _PC_ACL_NFS4X);
+		if (x > 0)
+			acl_type = ACL_TYPE_NFS4X;
+	}
+#endif
+
 	/* Try restoring the ACL through 'fd' if we can. */
 	if (fd >= 0) {
 		if (acl_set_fd_np(fd, acl, acl_type) == 0)
@@ -576,6 +638,9 @@ archive_read_disk_entry_setup_acls(struct archive_read_disk *a,
 	const char	*accpath;
 	acl_t		acl;
 	int		r;
+#if ARCHIVE_ACL_FREEBSD_NFS4
+	acl_type_t	nfs4_type;
+#endif
 
 	accpath = NULL;
 
@@ -591,12 +656,27 @@ archive_read_disk_entry_setup_acls(struct archive_read_disk *a,
 
 #if ARCHIVE_ACL_FREEBSD_NFS4
 	/* Try NFSv4 ACL first. */
+	nfs4_type = ACL_TYPE_NFS4;
+#if ARCHIVE_ACL_FREEBSD_NFS4X
+	{
+		long x;
+
+		if (*fd >= 0)
+			x = fpathconf(*fd, _PC_ACL_NFS4X);
+		else if (!a->follow_symlinks)
+			x = lpathconf(accpath, _PC_ACL_NFS4X);
+		else
+			x = pathconf(accpath, _PC_ACL_NFS4X);
+		if (x > 0)
+			nfs4_type = ACL_TYPE_NFS4X;
+	}
+#endif
 	if (*fd >= 0)
-		acl = acl_get_fd_np(*fd, ACL_TYPE_NFS4);
+		acl = acl_get_fd_np(*fd, nfs4_type);
 	else if (!a->follow_symlinks)
-		acl = acl_get_link_np(accpath, ACL_TYPE_NFS4);
+		acl = acl_get_link_np(accpath, nfs4_type);
 	else
-		acl = acl_get_file(accpath, ACL_TYPE_NFS4);
+		acl = acl_get_file(accpath, nfs4_type);
 
 	/* Ignore "trivial" ACLs that just mirror the file mode. */
 	if (acl != NULL && acl_is_trivial_np(acl, &r) == 0 && r == 1) {
